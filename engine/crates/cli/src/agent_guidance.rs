@@ -293,14 +293,20 @@ PY
     )
 }
 
+#[cfg(unix)]
 fn chmod_executable(path: &Path, dry_run: bool) -> Result<()> {
-    if dry_run || cfg!(target_os = "windows") {
+    if dry_run {
         return Ok(());
     }
     use std::os::unix::fs::PermissionsExt;
     let mut perms = std::fs::metadata(path)?.permissions();
     perms.set_mode(0o755);
     std::fs::set_permissions(path, perms)?;
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn chmod_executable(_path: &Path, _dry_run: bool) -> Result<()> {
     Ok(())
 }
 
