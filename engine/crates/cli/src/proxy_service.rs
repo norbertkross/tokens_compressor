@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::proxy::ProxyConfig;
 
+#[cfg(target_os = "macos")]
 const SERVICE_LABEL: &str = "com.tokenscompress.proxy";
 #[cfg(target_os = "linux")]
 const SYSTEMD_UNIT: &str = "tokens-compress-proxy.service";
@@ -54,6 +55,7 @@ impl ServiceConfig {
     }
 }
 
+#[cfg(target_os = "macos")]
 fn home_dir() -> Result<PathBuf> {
     dirs::home_dir().context("could not resolve home directory")
 }
@@ -356,6 +358,7 @@ fn uninstall_macos() -> Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "macos")]
 fn xml_escape(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
