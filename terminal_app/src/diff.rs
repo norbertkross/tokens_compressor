@@ -6,8 +6,8 @@ use tc_core::{DiffOp, DiffType};
 
 use crate::app::{LineKind, OutputLine};
 use crate::theme::{
-    ACCENT, DIFF_DELETE_BG, DIFF_DELETE_FG, DIFF_INSERT_BG, DIFF_INSERT_FG, FOREGROUND, LOGO_BORDER,
-    MUTED, SUCCESS,
+    ACCENT, DIFF_DELETE_BG, DIFF_DELETE_FG, DIFF_INSERT_BG, DIFF_INSERT_FG, FOREGROUND,
+    LOGO_BORDER, MUTED, SUCCESS,
 };
 
 /// Visible copy icon (double-width emoji) at the far right of the Compressed header.
@@ -36,10 +36,7 @@ fn copy_hint_label(copied: bool) -> (String, Style) {
             Style::default().fg(SUCCESS).add_modifier(Modifier::BOLD),
         )
     } else {
-        (
-            COPY_HINT.to_string(),
-            Style::default().fg(MUTED),
-        )
+        (COPY_HINT.to_string(), Style::default().fg(MUTED))
     }
 }
 
@@ -530,7 +527,10 @@ mod tests {
         let (icon_x, _) = copy_icon_x_range(80).unwrap();
         // One info line above → header is visual row 2 → screen y = 2 with scroll 0.
         let hit = compressed_at_copy_click(&lines, 80, 0, (0, 0, 40), (icon_x as u16, 2));
-        assert_eq!(hit.as_ref().map(|(t, i)| (t.as_str(), *i)), Some((compressed.as_str(), 1)));
+        assert_eq!(
+            hit.as_ref().map(|(t, i)| (t.as_str(), *i)),
+            Some((compressed.as_str(), 1))
+        );
         // Clicking the "Compressed" title (far left) should not copy.
         let miss = compressed_at_copy_click(&lines, 80, 0, (0, 0, 40), (2, 2));
         assert!(miss.is_none());
