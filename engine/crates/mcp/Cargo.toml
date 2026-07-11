@@ -1,0 +1,25 @@
+[package]
+name = "tc-mcp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "tc_mcp"
+path = "src/lib.rs"
+
+[[bin]]
+name = "tc-mcp"
+path = "src/main.rs"
+
+[dependencies]
+tc-core = { workspace = true }
+tc-compressor = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+rmcp = { version = "1.8", features = ["server", "macros", "transport-io"] }

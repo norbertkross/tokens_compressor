@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Models / caches
+.cache/
+*.bin
+*.safetensors
+models/
+# Exported ONNX models (large; produced by scripts/export_onnx.py)
+models_onnx/
+*.onnx
+*.onnx.data
+
+# Rust engine build artifacts
+engine/target/
+
+# OS / editor
+.DS_Store
+*.log
+.idea/
+.vscode/
+
+# Terminal app build artifacts
+terminal_app/target/

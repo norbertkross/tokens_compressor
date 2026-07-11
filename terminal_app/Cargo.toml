@@ -1,0 +1,22 @@
+[package]
+name = "tokens-compress"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["tokens_compressor"]
+description = "Interactive terminal UI and MCP server for TokensCompressor"
+
+[[bin]]
+name = "tokens-compress"
+path = "src/main.rs"
+
+[dependencies]
+tc-core = { path = "../engine/crates/core" }
+tc-compressor = { path = "../engine/crates/compressor" }
+tc-cli = { path = "../engine/crates/cli" }
+anyhow = "1"
+arboard = "3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ratatui = "0.29"
+crossterm = { version = "0.28", features = ["bracketed-paste"] }

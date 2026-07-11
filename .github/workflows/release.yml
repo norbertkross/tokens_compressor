@@ -1,0 +1,119 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            artifact: token-compressor-x86_64-unknown-linux-gnu
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            artifact: token-compressor-aarch64-unknown-linux-gnu
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            artifact: token-compressor-aarch64-apple-darwin
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            artifact: token-compressor-x86_64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            artifact: token-compressor-x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine/target
+            terminal_app/target
+          key: release-${{ matrix.target }}-${{ hashFiles('engine/**/Cargo.toml', 'terminal_app/Cargo.toml') }}
+
+      - name: Build
+        working-directory: engine
+        run: |
+          cargo build --release -p tc-cli --target ${{ matrix.target }}
+          cargo build --release --manifest-path ../terminal_app/Cargo.toml --target ${{ matrix.target }}
+
+      - name: Stage artifact (Unix)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p dist
+          cp "engine/target/${{ matrix.target }}/release/token-compressor" "dist/${{ matrix.artifact }}"
+          chmod +x "dist/${{ matrix.artifact }}"
+          tar -czf "dist/${{ matrix.artifact }}.tar.gz" -C dist "${{ matrix.artifact }}"
+          rm -f "dist/${{ matrix.artifact }}"
+
+          bundle="dist/tokens-compress-${{ matrix.target }}"
+          mkdir -p "$bundle"
+          cp "terminal_app/target/${{ matrix.target }}/release/tokens-compress" "$bundle/"
+          chmod +x "$bundle/tokens-compress"
+          ln -sf tokens-compress "$bundle/token-compressor"
+          bash scripts/stage_terminal_release.sh "$bundle"
+          tar -czf "dist/tokens-compress-${{ matrix.target }}.tar.gz" -C dist "tokens-compress-${{ matrix.target }}"
+          rm -rf "$bundle"
+
+      - name: Stage artifact (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "engine/target/${{ matrix.target }}/release/token-compressor.exe" "dist/${{ matrix.artifact }}.exe"
+          powershell Compress-Archive -Path "dist/${{ matrix.artifact }}.exe" -DestinationPath "dist/${{ matrix.artifact }}.zip"
+          rm -f "dist/${{ matrix.artifact }}.exe"
+
+          bundle="dist/tokens-compress-${{ matrix.target }}"
+          mkdir -p "$bundle"
+          cp "terminal_app/target/${{ matrix.target }}/release/tokens-compress.exe" "$bundle/"
+          bash scripts/stage_terminal_release.sh "$bundle"
+          powershell Compress-Archive -Path "$bundle" -DestinationPath "dist/tokens-compress-${{ matrix.target }}.zip"
+          rm -rf "$bundle"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: |
+            dist/${{ matrix.artifact }}.*
+            dist/tokens-compress-${{ matrix.target }}.*
+          if-no-files-found: error
+
+  release:
+    name: publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

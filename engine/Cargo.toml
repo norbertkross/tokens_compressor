@@ -1,0 +1,46 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/core",
+    "crates/compressor",
+    "crates/server",
+    "crates/mcp",
+    "crates/cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["tokens_compressor"]
+
+[workspace.dependencies]
+tc-core = { path = "crates/core" }
+tc-compressor = { path = "crates/compressor" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+similar = "2"
+tiktoken-rs = "0.6"
+anyhow = "1"
+# ONNX Runtime inference. `download-binaries` fetches a prebuilt ONNX Runtime
+# native library at build time, so end users need no Python/torch/onnxruntime.
+ort = "=2.0.0-rc.10"
+# HuggingFace fast tokenizer (loads tokenizer.json; provides the WordPiece /
+# Metaspace decoder used for `convert_tokens_to_string`).
+tokenizers = { version = "0.23", default-features = false, features = ["onig"] }
+# On-demand model downloads (rustls to avoid an OpenSSL system dep).
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "stream", "json"] }
+dirs = "5"
+# Async HTTP / MCP stacks.
+tokio = { version = "1", features = ["full"] }
+axum = "0.7"
+tower-http = { version = "0.6", features = ["cors"] }
+clap = { version = "4", features = ["derive"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

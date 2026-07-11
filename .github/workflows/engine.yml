@@ -1,0 +1,73 @@
+name: engine
+
+on:
+  push:
+    paths:
+      - "engine/**"
+      - "terminal_app/**"
+      - ".github/workflows/engine.yml"
+  pull_request:
+    paths:
+      - "engine/**"
+      - "terminal_app/**"
+      - ".github/workflows/engine.yml"
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    name: build & test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            engine/target
+            terminal_app/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('engine/**/Cargo.toml', 'engine/Cargo.lock', 'terminal_app/Cargo.toml', 'terminal_app/Cargo.lock') }}
+
+      - name: Format check (engine)
+        working-directory: engine
+        run: cargo fmt --all -- --check
+
+      - name: Format check (terminal_app)
+        working-directory: terminal_app
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (engine)
+        working-directory: engine
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Clippy (terminal_app)
+        working-directory: terminal_app
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Build (engine)
+        working-directory: engine
+        run: cargo build --workspace --release
+
+      - name: Build (terminal_app)
+        working-directory: terminal_app
+        run: cargo build --release
+
+      - name: Test (engine)
+        working-directory: engine
+        # Parity test auto-skips without TC_TEST_MODEL_DIR (models aren't committed).
+        run: cargo test --workspace
+
+      - name: Test (terminal_app)
+        working-directory: terminal_app
+        run: cargo test

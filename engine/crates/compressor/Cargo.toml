@@ -1,0 +1,21 @@
+[package]
+name = "tc-compressor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "tc_compressor"
+path = "src/lib.rs"
+
+[dependencies]
+tc-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tiktoken-rs = { workspace = true }
+anyhow = { workspace = true }
+ort = { workspace = true }
+tokenizers = { workspace = true }
+reqwest = { workspace = true }
+dirs = { workspace = true }

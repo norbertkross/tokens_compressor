@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prompt-compressor"
+version = "0.1.0"
+description = "LLM prompt/token compression using LLMLingua-2, with an MCP server, a local HTTP API, and a CLI."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "tokens_compressor" }]
+dependencies = [
+    "tiktoken>=0.5.0",
+    "huggingface_hub>=0.20.0",
+]
+
+[project.optional-dependencies]
+# The heavy ML backend that actually performs compression.
+compress = [
+    "llmlingua>=0.2.2",
+    "torch>=2.0.0",
+    "transformers>=4.36.0",
+    "accelerate>=0.26.0",
+]
+# Local HTTP API (legacy Python server; Rust tc-server is preferred).
+server = [
+    "fastapi>=0.110.0",
+    "uvicorn[standard]>=0.29.0",
+    "pydantic>=2.6.0",
+]
+# Model Context Protocol server (for Cursor / Claude Desktop / etc.).
+mcp = [
+    "mcp>=1.2.0",
+]
+# Everything, for local development.
+all = [
+    "prompt-compressor[compress,server,mcp]",
+]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[project.scripts]
+prompt-compressor = "prompt_compressor.cli:main"
+prompt-compressor-server = "prompt_compressor.server:run"
+prompt-compressor-mcp = "prompt_compressor.mcp_server:run"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
