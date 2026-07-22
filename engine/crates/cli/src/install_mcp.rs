@@ -22,6 +22,8 @@ pub enum AgentTarget {
     Antigravity,
     Windsurf,
     Zed,
+    #[value(name = "opencode")]
+    OpenCode,
 }
 
 impl AgentTarget {
@@ -33,6 +35,7 @@ impl AgentTarget {
             Self::Antigravity => "Antigravity",
             Self::Windsurf => "Windsurf",
             Self::Zed => "Zed",
+            Self::OpenCode => "OpenCode",
         }
     }
 
@@ -57,6 +60,18 @@ struct ZedContextServerEntry {
     args: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     env: Option<HashMap<String, String>>,
+}
+
+/// OpenCode local MCP entry (`mcp.<name>` in opencode.json).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+struct OpenCodeMcpEntry {
+    #[serde(rename = "type")]
+    entry_type: String,
+    command: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    enabled: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    environment: Option<HashMap<String, String>>,
 }
 
 fn home_dir() -> Result<PathBuf> {
@@ -110,6 +125,19 @@ fn zed_config_path() -> Result<PathBuf> {
     }
 }
 
+/// OpenCode config directory (`$XDG_CONFIG_HOME/opencode` or `~/.config/opencode`).
+pub fn opencode_config_dir() -> Result<PathBuf> {
+    let config_home = match std::env::var("XDG_CONFIG_HOME") {
+        Ok(path) if !path.is_empty() => PathBuf::from(path),
+        _ => home_dir()?.join(".config"),
+    };
+    Ok(config_home.join("opencode"))
+}
+
+fn opencode_config_path() -> Result<PathBuf> {
+    Ok(opencode_config_dir()?.join("opencode.json"))
+}
+
 fn config_path_for(target: AgentTarget) -> Result<PathBuf> {
     match target {
         AgentTarget::Cursor => cursor_config_path(),
@@ -118,6 +146,7 @@ fn config_path_for(target: AgentTarget) -> Result<PathBuf> {
         AgentTarget::Antigravity => antigravity_config_path(),
         AgentTarget::Windsurf => windsurf_config_path(),
         AgentTarget::Zed => zed_config_path(),
+        AgentTarget::OpenCode => opencode_config_path(),
     }
 }
 
@@ -138,6 +167,18 @@ fn zed_entry(exe: &Path) -> ZedContextServerEntry {
         command: exe.to_string_lossy().into_owned(),
         args: vec!["mcp".into()],
         env: Some(HashMap::from([(
+            "TC_MODEL_BASE_URL".into(),
+            DEFAULT_MODEL_BASE_URL.into(),
+        )])),
+    }
+}
+
+fn opencode_entry(exe: &Path) -> OpenCodeMcpEntry {
+    OpenCodeMcpEntry {
+        entry_type: "local".into(),
+        command: vec![exe.to_string_lossy().into_owned(), "mcp".into()],
+        enabled: Some(true),
+        environment: Some(HashMap::from([(
             "TC_MODEL_BASE_URL".into(),
             DEFAULT_MODEL_BASE_URL.into(),
         )])),
@@ -184,6 +225,10 @@ fn parse_mcp_entry(value: &Value) -> Result<McpServerEntry> {
 
 fn parse_zed_entry(value: &Value) -> Result<ZedContextServerEntry> {
     serde_json::from_value(value.clone()).context("parse existing Zed context server entry")
+}
+
+fn parse_opencode_entry(value: &Value) -> Result<OpenCodeMcpEntry> {
+    serde_json::from_value(value.clone()).context("parse existing OpenCode MCP entry")
 }
 
 fn install_json_mcp_servers(
@@ -478,6 +523,93 @@ fn uninstall_zed(dry_run: bool) -> Result<()> {
     Ok(())
 }
 
+fn install_opencode(entry: &OpenCodeMcpEntry, dry_run: bool) -> Result<()> {
+    let target = AgentTarget::OpenCode;
+    let config_path = opencode_config_path()?;
+
+    println!();
+    term::bold_line(&target.setup_title());
+    println!();
+
+    if !config_path.parent().is_some_and(|p| p.exists()) && !dry_run {
+        term::warn(&format!(
+            "{} config directory not found: {}",
+            target.display_name(),
+            config_path.parent().unwrap_or(Path::new(".")).display()
+        ));
+        term::info("It will be created.");
+    }
+
+    let entry_json = serde_json::to_value(entry)?;
+    let mut config = load_json_config(&config_path)?;
+    let root = config
+        .as_object_mut()
+        .ok_or_else(|| anyhow!("top-level OpenCode config must be a JSON object"))?;
+
+    root.entry("$schema")
+        .or_insert_with(|| json!("https://opencode.ai/config.json"));
+
+    let mcp = root.entry("mcp").or_insert_with(|| json!({}));
+    let mcp = mcp
+        .as_object_mut()
+        .ok_or_else(|| anyhow!("mcp must be a JSON object"))?;
+
+    if let Some(existing) = mcp.get(ENTRY_KEY) {
+        if parse_opencode_entry(existing)? == *entry {
+            term::ok(&format!(
+                "\"{ENTRY_KEY}\" is already up to date in {}",
+                config_path.display()
+            ));
+            return Ok(());
+        }
+        term::info(&format!("Updating existing \"{ENTRY_KEY}\" entry."));
+    } else {
+        term::info(&format!(
+            "Adding \"{ENTRY_KEY}\" to {}.",
+            config_path.display()
+        ));
+    }
+
+    mcp.insert(ENTRY_KEY.into(), entry_json);
+    write_json_config(&config_path, &config, dry_run)?;
+
+    if !dry_run {
+        term::ok(&format!("Written: {}", config_path.display()));
+    }
+    Ok(())
+}
+
+fn uninstall_opencode(dry_run: bool) -> Result<()> {
+    let config_path = opencode_config_path()?;
+    let mut config = load_json_config(&config_path)?;
+
+    let Some(mcp) = config.get_mut("mcp").and_then(|v| v.as_object_mut()) else {
+        term::warn(&format!(
+            "\"{ENTRY_KEY}\" was not found in {} — nothing to remove.",
+            config_path.display()
+        ));
+        return Ok(());
+    };
+
+    if mcp.remove(ENTRY_KEY).is_none() {
+        term::warn(&format!(
+            "\"{ENTRY_KEY}\" was not found in {} — nothing to remove.",
+            config_path.display()
+        ));
+        return Ok(());
+    }
+
+    write_json_config(&config_path, &config, dry_run)?;
+    if !dry_run {
+        term::ok(&format!(
+            "Removed \"{ENTRY_KEY}\" from {}",
+            config_path.display()
+        ));
+    }
+    println!();
+    Ok(())
+}
+
 /// Options for MCP install plus optional rules/hooks.
 #[derive(Debug, Clone, Copy)]
 pub struct InstallOptions {
@@ -511,6 +643,7 @@ pub fn install_target_with(target: AgentTarget, opts: InstallOptions) -> Result<
     match target {
         AgentTarget::Codex => install_codex(&mcp_entry(&exe), opts.dry_run)?,
         AgentTarget::Zed => install_zed(&zed_entry(&exe), opts.dry_run)?,
+        AgentTarget::OpenCode => install_opencode(&opencode_entry(&exe), opts.dry_run)?,
         other => {
             let path = config_path_for(other)?;
             install_json_mcp_servers(other, &path, &mcp_entry(&exe), opts.dry_run)?;
@@ -543,6 +676,7 @@ pub fn uninstall_target_with(target: AgentTarget, opts: InstallOptions) -> Resul
     match target {
         AgentTarget::Codex => uninstall_codex(opts.dry_run)?,
         AgentTarget::Zed => uninstall_zed(opts.dry_run)?,
+        AgentTarget::OpenCode => uninstall_opencode(opts.dry_run)?,
         other => {
             let path = config_path_for(other)?;
             uninstall_json_mcp_servers(other, &path, opts.dry_run)?;
@@ -614,6 +748,13 @@ fn print_next_steps(target: AgentTarget) {
             term::info("1. Restart Zed (or reopen the Agent panel).");
             term::info("2. Confirm \"prompt-compressor\" appears under context servers.");
             term::info("3. AGENTS.md guidance was installed for Zed.");
+        }
+        AgentTarget::OpenCode => {
+            term::info("1. Restart OpenCode (or run `opencode mcp list` to verify).");
+            term::info("2. Confirm \"prompt-compressor\" appears among MCP servers.");
+            term::info("3. AGENTS.md guidance was installed under ~/.config/opencode/.");
+            term::info("For real rewrite: tokens-compress proxy --upstream https://api.openai.com");
+            term::info("then point OpenCode's provider base URL at http://127.0.0.1:8787/v1");
         }
     }
     term::info("Long context: call compress_prompt (safe no-op under ~800 chars / ~200 tokens).");
@@ -687,6 +828,22 @@ mod tests {
     }
 
     #[test]
+    fn opencode_entry_is_local_command_array() {
+        let entry = opencode_entry(Path::new("/usr/local/bin/tokens-compress"));
+        assert_eq!(entry.entry_type, "local");
+        assert_eq!(entry.command, vec!["/usr/local/bin/tokens-compress", "mcp"]);
+        assert_eq!(entry.enabled, Some(true));
+        assert_eq!(
+            entry
+                .environment
+                .as_ref()
+                .and_then(|e| e.get("TC_MODEL_BASE_URL"))
+                .map(String::as_str),
+            Some(DEFAULT_MODEL_BASE_URL)
+        );
+    }
+
+    #[test]
     fn config_paths_are_under_home() {
         let home = home_dir().unwrap();
         assert!(cursor_config_path().unwrap().starts_with(&home));
@@ -694,5 +851,6 @@ mod tests {
         assert!(codex_config_path().unwrap().starts_with(&home));
         assert!(antigravity_config_path().unwrap().starts_with(&home));
         assert!(windsurf_config_path().unwrap().starts_with(&home));
+        assert!(opencode_config_path().unwrap().starts_with(&home));
     }
 }

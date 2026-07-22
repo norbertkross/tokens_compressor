@@ -119,6 +119,9 @@ enum Commands {
         /// Also register the MCP server for Zed (context_servers in settings.json).
         #[arg(long)]
         zed: bool,
+        /// Also register the MCP server for OpenCode (~/.config/opencode/opencode.json).
+        #[arg(long)]
+        opencode: bool,
         /// Skip installing agent rules (rules are installed by default).
         #[arg(long = "no-rules")]
         no_rules: bool,
@@ -265,6 +268,7 @@ pub fn run() -> Result<()> {
             antigravity,
             windsurf,
             zed,
+            opencode,
             no_rules,
             no_hooks,
         }) => {
@@ -287,6 +291,9 @@ pub fn run() -> Result<()> {
             }
             if zed {
                 targets.push(AgentTarget::Zed);
+            }
+            if opencode {
+                targets.push(AgentTarget::OpenCode);
             }
             setup_agent_targets(
                 &targets,

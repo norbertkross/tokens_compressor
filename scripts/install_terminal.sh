@@ -4,7 +4,7 @@
 # Usage:
 #   curl -fsSL .../install_terminal.sh | bash
 #   curl -fsSL .../install_terminal.sh | bash -s -- --cursor
-#   curl -fsSL .../install_terminal.sh | bash -s -- --cursor --claude-code --zed
+#   curl -fsSL .../install_terminal.sh | bash -s -- --cursor --claude-code --zed --opencode
 set -euo pipefail
 
 REPO="${TOKENS_COMPRESS_REPO:-norbertkross/tokens_compressor}"
@@ -18,6 +18,7 @@ MCP_CODEX=false
 MCP_ANTIGRAVITY=false
 MCP_WINDSURF=false
 MCP_ZED=false
+MCP_OPENCODE=false
 
 usage() {
   cat <<'EOF'
@@ -30,6 +31,7 @@ Options:
   --antigravity    Register MCP + rules for Google Antigravity
   --windsurf       Register MCP + rules for Windsurf
   --zed            Register MCP + rules for Zed
+  --opencode       Register MCP + rules for OpenCode
   -h, --help       Show this help
 
 install-mcp also writes agent rules (and hooks where supported) by default.
@@ -45,6 +47,7 @@ while [[ $# -gt 0 ]]; do
     --antigravity) MCP_ANTIGRAVITY=true; shift ;;
     --windsurf) MCP_WINDSURF=true; shift ;;
     --zed) MCP_ZED=true; shift ;;
+    --opencode) MCP_OPENCODE=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
   esac
@@ -149,6 +152,10 @@ register_mcp() {
     echo "Registering MCP with Zed…"
     "$bin" install-mcp --target zed
   fi
+  if $MCP_OPENCODE; then
+    echo "Registering MCP with OpenCode…"
+    "$bin" install-mcp --target opencode
+  fi
 }
 
 main() {
@@ -220,9 +227,10 @@ main() {
   echo "  tokens-compress install-mcp --target antigravity"
   echo "  tokens-compress install-mcp --target windsurf"
   echo "  tokens-compress install-mcp --target zed"
+  echo "  tokens-compress install-mcp --target opencode"
   echo
   echo "Or re-run the installer with flags:"
-  echo "  curl -fsSL .../install_terminal.sh | bash -s -- --cursor --zed"
+  echo "  curl -fsSL .../install_terminal.sh | bash -s -- --cursor --zed --opencode"
   echo
   echo "Real rewrite proxy (Codex / Claude Code / OpenAI-compatible clients):"
   echo "  tokens-compress proxy --upstream https://api.openai.com"

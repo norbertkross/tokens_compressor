@@ -62,6 +62,10 @@ fn zed_agents_path() -> Result<PathBuf> {
     }
 }
 
+fn opencode_agents_path() -> Result<PathBuf> {
+    Ok(crate::install_mcp::opencode_config_dir()?.join("AGENTS.md"))
+}
+
 /// Upsert a marker-bounded block in markdown text.
 pub fn upsert_marked_block(existing: &str, body: &str) -> String {
     let block = format!("{BEGIN_MARKER}\n{body}\n{END_MARKER}");
@@ -506,6 +510,7 @@ fn rules_path(target: AgentTarget) -> Result<PathBuf> {
             .join("rules")
             .join("tokens-compress.md"),
         AgentTarget::Zed => zed_agents_path()?,
+        AgentTarget::OpenCode => opencode_agents_path()?,
     })
 }
 
@@ -522,9 +527,10 @@ pub fn install_guidance(target: AgentTarget, exe: &Path, opts: GuidanceOptions) 
             AgentTarget::Windsurf => {
                 install_standalone_rule(&rules_path(target)?, &windsurf_rule_body(), opts.dry_run)?
             }
-            AgentTarget::Codex | AgentTarget::Antigravity | AgentTarget::Zed => {
-                install_marked_file(&rules_path(target)?, opts.dry_run)?
-            }
+            AgentTarget::Codex
+            | AgentTarget::Antigravity
+            | AgentTarget::Zed
+            | AgentTarget::OpenCode => install_marked_file(&rules_path(target)?, opts.dry_run)?,
         }
     }
 
@@ -545,9 +551,10 @@ pub fn uninstall_guidance(target: AgentTarget, opts: GuidanceOptions) -> Result<
             AgentTarget::Cursor | AgentTarget::ClaudeCode | AgentTarget::Windsurf => {
                 uninstall_standalone_rule(&rules_path(target)?, opts.dry_run)?
             }
-            AgentTarget::Codex | AgentTarget::Antigravity | AgentTarget::Zed => {
-                uninstall_marked_file(&rules_path(target)?, opts.dry_run)?
-            }
+            AgentTarget::Codex
+            | AgentTarget::Antigravity
+            | AgentTarget::Zed
+            | AgentTarget::OpenCode => uninstall_marked_file(&rules_path(target)?, opts.dry_run)?,
         }
     }
 
